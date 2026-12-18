@@ -1,0 +1,16 @@
+{
+  "name": "@awesome-os/cap-showcase-games",
+  "version": "0.0.0-t0515e7aa.221f1fbf.ff98ddc1.0",
+  "type": "module",
+  "description": "Awesome-OS Showcase Games Capability — Self-contained WebGL & Canvas showcase games with a dark-glass launcher",
+  "exports": {
+    ".": "./src/index.mts",
+    "./capability": "./src/capability.mts"
+  },
+  "scripts": {
+    "test": "node --test tests/showcase.test.mts",
+    "build:prebuilt": "node scripts/build-prebuilt.mts --pack",
+    "build:pages": "node scripts/build-pages.mts"
+  },
+  "license": "Apache-2.0"
+}

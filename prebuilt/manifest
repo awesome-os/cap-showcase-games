@@ -1,0 +1,12 @@
+# Release OCI layers for awesome-os/cap-showcase-games (data-only, SHA-256 pinned)
+# Auto-maintained via SemVer-Triplet Algebra: 0.0.0-t0515e7aa.221f1fbf.ff98ddc1.0
+abi=0515e7aa
+signature=221f1fbf
+impl=ff98ddc1
+version=0.0.0-t0515e7aa.221f1fbf.ff98ddc1.0
+release=https://github.com/awesome-os/cap-showcase-games/releases/download/v0.0.0-t0515e7aa.221f1fbf.ff98ddc1.0
+source_commit=0000000000000000000000000000000000000000
+win32_x86_64=da8f9ffe7a3bb3941d906afbf401d01ff035141d7db4a7beda0aba5536a7bfb9
+linux_x86_64=da8f9ffe7a3bb3941d906afbf401d01ff035141d7db4a7beda0aba5536a7bfb9
+linux_aarch64=da8f9ffe7a3bb3941d906afbf401d01ff035141d7db4a7beda0aba5536a7bfb9
+darwin_arm64=da8f9ffe7a3bb3941d906afbf401d01ff035141d7db4a7beda0aba5536a7bfb9

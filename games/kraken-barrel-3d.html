@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kraken Barrel — 3D Pirate Wave Runner (Osmium / Three.js)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #04131c; color: #f8fafc;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    user-select: none;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 18px 24px;
+  }
+  .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .panel {
+    background: rgba(5, 18, 28, 0.62);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 14px; padding: 10px 16px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .score-val { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: #38bdf8; line-height: 1; }
+  .sub-row { display: flex; gap: 14px; margin-top: 6px; font-size: 13px; color: #cbd5e1; font-weight: 600; }
+  .gem-c { color: #fb7185; }
+  .combo-c { color: #fbbf24; }
+  .spd-c { color: #34d399; }
+
+  .hearts { display: flex; gap: 6px; font-size: 20px; }
+  .boost-wrap { width: 170px; height: 8px; background: rgba(255,255,255,0.14); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  #boost-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #06b6d4, #fbbf24); transition: width 60ms linear; }
+
+  #banner {
+    position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+    font-size: 28px; font-weight: 900; letter-spacing: 0.04em;
+    color: #fde047; text-shadow: 0 4px 18px rgba(0,0,0,0.85);
+    opacity: 0; transition: opacity 200ms ease, transform 200ms ease;
+    pointer-events: none; text-transform: uppercase;
+  }
+  #banner.show { opacity: 1; transform: translateX(-50%) scale(1.06); }
+
+  .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; color: #94a3b8; }
+  .keys kbd {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148,163,184,0.35);
+    border-radius: 5px; padding: 2px 6px; color: #e2e8f0; font-weight: 700;
+  }
+  #mute-btn {
+    pointer-events: auto; cursor: pointer;
+    background: rgba(15, 23, 42, 0.78); color: #e2e8f0;
+    border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 6px 12px;
+    font-size: 12px; font-weight: 700;
+  }
+  #mute-btn:hover { background: rgba(14, 165, 233, 0.35); }
+
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(4, 24, 38, 0.45), rgba(2, 9, 16, 0.84));
+    backdrop-filter: blur(6px); z-index: 20;
+  }
+  #overlay.hidden { display: none; }
+  .card {
+    max-width: 480px; width: 90%; text-align: center;
+    background: rgba(7, 22, 34, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 20px; padding: 30px 28px;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.65);
+  }
+  .card h1 {
+    font-size: 36px; font-weight: 900; letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #67e8f9, #38bdf8, #fbbf24);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .card p { margin-top: 10px; color: #cbd5e1; font-size: 14px; line-height: 1.5; }
+  .card .stats { margin-top: 16px; font-size: 15px; color: #fde047; font-weight: 700; min-height: 22px; }
+  .play-btn {
+    margin-top: 22px; padding: 13px 34px; font-size: 16px; font-weight: 800;
+    border: 0; border-radius: 12px; cursor: pointer; color: #04131c;
+    background: linear-gradient(135deg, #38bdf8, #34d399);
+    box-shadow: 0 10px 30px rgba(56, 189, 248, 0.4);
+    transition: transform 120ms ease;
+  }
+  .play-btn:hover { transform: scale(1.04); }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="hud-top">
+    <div class="panel">
+      <div class="score-val" id="score-el">0</div>
+      <div class="sub-row">
+        <span class="gem-c">◆ <span id="gems-el">0</span></span>
+        <span class="combo-c">x<span id="combo-el">1</span></span>
+        <span class="spd-c"><span id="spd-el">32</span> kt</span>
+      </div>
+    </div>
+    <div class="panel" style="text-align:right">
+      <div class="hearts" id="hearts-el">❤️❤️❤️</div>
+      <div class="boost-wrap"><div id="boost-bar"></div></div>
+    </div>
+  </div>
+  <div class="hud-bottom">
+    <div class="keys">
+      <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Carve &nbsp;·&nbsp;
+      <kbd>Space</kbd> Lip Jump &amp; 360° Trick &nbsp;·&nbsp;
+      <kbd>Shift</kbd> Barrel Boost &nbsp;·&nbsp;
+      <kbd>R</kbd> Restart
+    </div>
+    <button id="mute-btn">🔊 Sound: ON</button>
+  </div>
+</div>
+
+<div id="banner">360° LIP TRICK! +250</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>KRAKEN BARREL</h1>
+    <p>Carve the glowing turquoise barrel wave, thread golden boost rings, grab rubies, launch 360° lip tricks, and dodge the Kraken's tentacles &amp; naval mines.</p>
+    <div class="stats" id="final-stats"></div>
+    <button class="play-btn" id="play-btn">DROP INTO THE WAVE</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================================
+ * 1. Procedural Web Audio (Ocean roar + Gem chime + Boost ring + Splash)
+ * ============================================================================ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.oceanGain = null;
+  }
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+
+    // Filtered pink/white noise for continuous barrel ocean roar
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (last + 0.04 * white) / 1.04;
+      last = data[i];
+      data[i] *= 2.4;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 340;
+
+    this.oceanGain = this.ctx.createGain();
+    this.oceanGain.gain.value = this.muted ? 0 : 0.14;
+    noise.connect(filter).connect(this.oceanGain).connect(this.ctx.destination);
+    noise.start();
+  }
+  setMuted(m) {
+    this.muted = m;
+    if (this.oceanGain) this.oceanGain.gain.value = m ? 0 : 0.14;
+  }
+  tone(freq, endFreq, dur, type = 'sine', vol = 0.15) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+  gem(combo) { this.tone(540 + combo * 45, 980 + combo * 60, 0.16, 'triangle', 0.16); }
+  ring() { this.tone(320, 880, 0.28, 'sawtooth', 0.12); this.tone(640, 1280, 0.24, 'sine', 0.12); }
+  jump() { this.tone(220, 520, 0.18, 'sine', 0.13); }
+  hit() { this.tone(160, 48, 0.32, 'sawtooth', 0.22); }
+}
+const sfx = new SoundEngine();
+
+/* ============================================================================
+ * 2. Wave Surface Parametric Math (Shared by Mesh, Surfer, Gems & Obstacles)
+ * ============================================================================ */
+// Lane parameter u in [-1.0 .. 1.0]:
+//   u = -1.0 -> high curling lip on the left
+//   u =  0.0 -> sweet-spot turquoise barrel wall
+//   u = +1.0 -> open choppy ocean flat on the right
+function sampleWavePoint(u, z, time) {
+  const t = Math.max(0, Math.min(1, (1 - u) * 0.5)); // 0 at right flat, 1 at left crest
+  const curl = Math.pow(t, 2.15);
+  const x = u * 9.5 + Math.pow(Math.max(0, t - 0.68), 2.0) * 14.0;
+  const swell = Math.sin(z * 0.08 + time * 2.2) * 0.35 + Math.cos(z * 0.17 - time * 1.5) * 0.16;
+  const y = curl * 8.6 + swell * (0.4 + 0.6 * t);
+  // Approximate slope angle for board roll
+  const slopeAngle = Math.atan2(curl * 1.45, 1.0);
+  return { x, y, z, slopeAngle, t };
+}
+
+/* ============================================================================
+ * 3. Scene, Renderer, Camera & Storm Lighting
+ * ============================================================================ */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0c1f2c');
+scene.fog = new THREE.FogExp2('#102a38', 0.0115);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 260);
+camera.position.set(3.2, 5.2, 13.5);
+
+const hemiLight = new THREE.HemisphereLight('#7dd3fc', '#082f49', 1.15);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight('#bae6fd', 2.2);
+sunLight.position.set(-18, 26, 12);
+scene.add(sunLight);
+
+const barrelGlow = new THREE.PointLight('#22d3ee', 16, 36, 1.4);
+barrelGlow.position.set(-6, 5.5, 0);
+scene.add(barrelGlow);
+
+/* ============================================================================
+ * 4. Giant Curling Barrel Wave + Custom GLSL Subsurface & Foam Shader
+ * ============================================================================ */
+const waveSegU = 56;
+const waveSegZ = 140;
+const waveLenZ = 180;
+const waveGeo = new THREE.BufferGeometry();
+const positions = new Float32Array((waveSegU + 1) * (waveSegZ + 1) * 3);
+const uvs = new Float32Array((waveSegU + 1) * (waveSegZ + 1) * 2);
+const indices = [];
+
+let ptr = 0, uvPtr = 0;
+for (let iz = 0; iz <= waveSegZ; iz++) {
+  const vz = iz / waveSegZ;
+  const z = 32 - vz * waveLenZ;
+  for (let iu = 0; iu <= waveSegU; iu++) {
+    const vu = iu / waveSegU; // 0 = left crest lip, 1 = right ocean flat
+    const u = -1.18 + vu * 2.55;
+    const p = sampleWavePoint(Math.min(1, Math.max(-1, u)), z, 0);
+    // Extend overhanging lip at very left edge (vu < 0.14)
+    let x = p.x;
+    let y = p.y;
+    if (vu < 0.16) {
+      const lip = (0.16 - vu) / 0.16;
+      x += Math.sin(lip * Math.PI * 0.85) * 6.8;
+      y += Math.sin(lip * Math.PI) * 2.1 - lip * lip * 2.6;
+    }
+    positions[ptr++] = x;
+    positions[ptr++] = y;
+    positions[ptr++] = z;
+    uvs[uvPtr++] = vu;
+    uvs[uvPtr++] = vz;
+  }
+}
+for (let iz = 0; iz < waveSegZ; iz++) {
+  for (let iu = 0; iu < waveSegU; iu++) {
+    const a = iz * (waveSegU + 1) + iu;
+    const b = a + 1;
+    const c = a + (waveSegU + 1);
+    const d = c + 1;
+    indices.push(a, c, b, b, c, d);
+  }
+}
+waveGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+waveGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+waveGeo.setIndex(indices);
+waveGeo.computeVertexNormals();
+
+const waveUniforms = {
+  uTime: { value: 0 },
+  uScroll: { value: 0 },
+};
+
+const waveMat = new THREE.ShaderMaterial({
+  uniforms: waveUniforms,
+  side: THREE.DoubleSide,
+  vertexShader: `
+    uniform float uTime;
+    uniform float uScroll;
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+
+    void main() {
+      vUv = uv;
+      vec3 pos = position;
+      float zFlow = pos.z - uScroll;
+      float ripple = sin(zFlow * 0.35 + uv.x * 16.0 + uTime * 3.5) * 0.18
+                   + cos(zFlow * 0.72 - uv.x * 9.0 + uTime * 2.4) * 0.11;
+      float lipFlutter = smoothstep(0.22, 0.0, uv.x) * sin(zFlow * 0.6 + uTime * 6.0) * 0.38;
+      pos.y += ripple + lipFlutter;
+      pos.x += lipFlutter * 0.45;
+      vec4 wp = modelMatrix * vec4(pos, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(normalMatrix * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uScroll;
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p *= 2.04;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec2 flowUv = vec2(vUv.x * 7.0, (vWorldPos.z - uScroll) * 0.11);
+      float n1 = fbm(flowUv + vec2(0.0, uTime * 0.45));
+      float n2 = fbm(flowUv * 2.3 - vec2(uTime * 0.25, uTime * 0.8));
+
+      // Deep ocean navy -> vivid turquoise subsurface glow -> bright foam lip
+      vec3 deepSea = vec3(0.02, 0.14, 0.24);
+      vec3 midTeal = vec3(0.03, 0.46, 0.58);
+      vec3 sssCyan = vec3(0.14, 0.84, 0.86);
+      vec3 foamCol = vec3(0.92, 0.98, 1.0);
+
+      float heightFactor = smoothstep(0.0, 8.5, vWorldPos.y);
+      vec3 baseCol = mix(deepSea, midTeal, smoothstep(0.85, 0.22, vUv.x));
+      baseCol = mix(baseCol, sssCyan, heightFactor * smoothstep(0.55, 0.12, vUv.x) * (0.55 + 0.45 * n1));
+
+      // Ribbed water striations down the barrel face
+      float streaks = smoothstep(0.45, 0.82, fbm(vec2(vUv.x * 18.0, flowUv.y * 0.7)));
+      baseCol += vec3(0.08, 0.24, 0.28) * streaks * (1.0 - vUv.x);
+
+      // Thick curling white foam along the crest lip + lacy spray veins
+      float lipMask = smoothstep(0.24, 0.03, vUv.x + (n1 - 0.5) * 0.12);
+      float chopFoam = smoothstep(0.68, 0.85, n2) * smoothstep(0.35, 0.95, vUv.x) * 0.55;
+      float foam = clamp(lipMask * (0.75 + 0.4 * n2) + chopFoam, 0.0, 1.0);
+
+      // Lighting + Fresnel sheen
+      vec3 viewDir = normalize(cameraPosition - vWorldPos);
+      float fresnel = pow(1.0 - max(dot(normalize(vNormal), viewDir), 0.0), 3.0);
+      vec3 col = mix(baseCol + vec3(0.18, 0.45, 0.55) * fresnel, foamCol, foam);
+
+      // Fog blend
+      float dist = length(cameraPosition - vWorldPos);
+      float fogFactor = 1.0 - exp(-pow(dist * 0.0115, 2.0));
+      col = mix(col, vec3(0.06, 0.16, 0.22), clamp(fogFactor, 0.0, 1.0));
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+
+const waveMesh = new THREE.Mesh(waveGeo, waveMat);
+scene.add(waveMesh);
+
+// Extended open stormy ocean plane to the right & horizon
+const oceanPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(240, 260, 24, 24),
+  new THREE.MeshStandardMaterial({ color: '#0a2536', roughness: 0.32, metalness: 0.15 }),
+);
+oceanPlane.rotation.x = -Math.PI / 2;
+oceanPlane.position.set(70, -0.35, -75);
+scene.add(oceanPlane);
+
+/* ============================================================================
+ * 5. Distant Stormy Sea Stacks & Giant Swaying Kraken Tentacles
+ * ============================================================================ */
+const bgGroup = new THREE.Group();
+scene.add(bgGroup);
+
+const rockMat = new THREE.MeshStandardMaterial({ color: '#132430', roughness: 0.92 });
+for (const [rx, ry, rz, sx, sy, sz] of [
+  [38, 12, -95, 16, 28, 14],
+  [58, 9, -125, 22, 22, 18],
+  [-32, 14, -115, 18, 30, 16],
+  [22, 6, -145, 12, 15, 12],
+]) {
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 7), rockMat);
+  rock.position.set(rx, ry, rz);
+  rock.scale.set(sx, sy, sz);
+  bgGroup.add(rock);
+}
+
+// Giant distant Kraken tentacles looming from the storm clouds & sea
+const bgTentacles = [];
+const tentacleMat = new THREE.MeshStandardMaterial({ color: '#8f252d', roughness: 0.55, metalness: 0.08 });
+function createKrakenTentacle(scale = 1) {
+  const g = new THREE.Group();
+  const segs = 10;
+  const parts = [];
+  for (let i = 0; i < segs; i++) {
+    const t = i / (segs - 1);
+    const r = (0.72 * (1 - t * 0.78)) * scale;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), tentacleMat);
+    m.scale.set(1, 1.45, 1);
+    m.position.y = i * 1.15 * scale;
+    g.add(m);
+    parts.push(m);
+  }
+  g.userData.parts = parts;
+  g.userData.scale = scale;
+  return g;
+}
+
+for (const cfg of [
+  { x: 26, y: -2, z: -82, s: 2.2, phase: 0.0 },
+  { x: 18, y: 18, z: -48, s: 1.5, phase: 2.1, inverted: true },
+  { x: 44, y: -2, z: -110, s: 2.8, phase: 4.0 },
+]) {
+  const ten = createKrakenTentacle(cfg.s);
+  ten.position.set(cfg.x, cfg.y, cfg.z);
+  if (cfg.inverted) ten.rotation.z = Math.PI * 0.78;
+  ten.userData.phase = cfg.phase;
+  bgGroup.add(ten);
+  bgTentacles.push(ten);
+}
+
+/* ============================================================================
+ * 6. Articulated 3D Pirate Surfer & Carved Wooden Surfboard
+ * ============================================================================ */
+const playerRoot = new THREE.Group();
+scene.add(playerRoot);
+
+const boardGroup = new THREE.Group();
+playerRoot.add(boardGroup);
+
+// Surfboard
+const boardMat = new THREE.MeshStandardMaterial({ color: '#9a5b25', roughness: 0.38, metalness: 0.1 });
+const boardMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.32, 2.7, 14), boardMat);
+boardMesh.rotation.x = Math.PI / 2;
+boardMesh.scale.set(1.25, 1, 0.2);
+boardGroup.add(boardMesh);
+
+const stripeMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.14, 0.16, 2.35),
+  new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3, metalness: 0.5 }),
+);
+stripeMesh.position.y = 0.04;
+boardGroup.add(stripeMesh);
+
+// Pirate character
+const pirate = new THREE.Group();
+pirate.position.y = 0.12;
+boardGroup.add(pirate);
+
+const bootMat = new THREE.MeshStandardMaterial({ color: '#1e1b18', roughness: 0.7 });
+const coatMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.55 });
+const goldMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.3, metalness: 0.75 });
+const skinMat = new THREE.MeshStandardMaterial({ color: '#f1c27d', roughness: 0.65 });
+
+const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.35, 6, 8), bootMat);
+legL.position.set(-0.2, 0.3, 0.25);
+legL.rotation.x = 0.22;
+pirate.add(legL);
+
+const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.35, 6, 8), bootMat);
+legR.position.set(0.2, 0.3, -0.25);
+legR.rotation.x = -0.22;
+pirate.add(legR);
+
+const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.78, 10), coatMat);
+torso.position.y = 0.88;
+pirate.add(torso);
+
+const belt = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 8, 16), goldMat);
+belt.rotation.x = Math.PI / 2;
+belt.position.y = 0.68;
+pirate.add(belt);
+
+const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.44, 6, 8), coatMat);
+armL.position.set(-0.46, 1.02, 0.05);
+armL.rotation.z = 1.1;
+pirate.add(armL);
+
+const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.44, 6, 8), coatMat);
+armR.position.set(0.46, 1.02, -0.05);
+armR.rotation.z = -1.1;
+pirate.add(armR);
+
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), skinMat);
+head.position.y = 1.48;
+pirate.add(head);
+
+// Tricorne Pirate Hat + Animated Red Feather Plume
+const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.07, 3), bootMat);
+hatBrim.position.y = 1.68;
+hatBrim.rotation.y = Math.PI / 6;
+pirate.add(hatBrim);
+
+const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.28, 10), bootMat);
+hatCrown.position.y = 1.8;
+pirate.add(hatCrown);
+
+const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.03, 6, 14), goldMat);
+hatTrim.rotation.x = Math.PI / 2;
+hatTrim.position.y = 1.72;
+pirate.add(hatTrim);
+
+const feather = new THREE.Mesh(
+  new THREE.ConeGeometry(0.09, 0.65, 6),
+  new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#7f1d1d', roughness: 0.4 }),
+);
+feather.position.set(-0.26, 1.92, 0.14);
+feather.rotation.z = 0.68;
+feather.rotation.x = 0.35;
+pirate.add(feather);
+
+/* ============================================================================
+ * 7. Spray & Sparkle Particle Pool
+ * ============================================================================ */
+const SPRAY_COUNT = 220;
+const sprayPos = new Float32Array(SPRAY_COUNT * 3);
+const sprayVel = Array.from({ length: SPRAY_COUNT }, () => new THREE.Vector3());
+const sprayLife = new Float32Array(SPRAY_COUNT);
+const sprayGeo = new THREE.BufferGeometry();
+sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+const sprayMat = new THREE.PointsMaterial({
+  color: '#e0f2fe',
+  size: 0.34,
+  transparent: true,
+  opacity: 0.85,
+  depthWrite: false,
+});
+const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
+scene.add(sprayPoints);
+
+let sprayCursor = 0;
+function emitSpray(x, y, z, count = 4, spread = 1.5) {
+  for (let i = 0; i < count; i++) {
+    const idx = sprayCursor;
+    sprayCursor = (sprayCursor + 1) % SPRAY_COUNT;
+    sprayPos[idx * 3] = x + (Math.random() - 0.5) * 0.4;
+    sprayPos[idx * 3 + 1] = y + Math.random() * 0.25;
+    sprayPos[idx * 3 + 2] = z + (Math.random() - 0.5) * 0.4;
+    sprayVel[idx].set(
+      (Math.random() - 0.5) * spread + 0.6,
+      1.8 + Math.random() * 2.4,
+      3.5 + Math.random() * 4.0,
+    );
+    sprayLife[idx] = 0.45 + Math.random() * 0.45;
+  }
+}
+
+/* ============================================================================
+ * 8. Dynamic Runner Entities (Ruby Gems, Golden Boost Rings, Mines & Tentacles)
+ * ============================================================================ */
+const entities = [];
+const gemGeo = new THREE.OctahedronGeometry(0.48, 0);
+const gemMat = new THREE.MeshStandardMaterial({
+  color: '#fb7185',
+  emissive: '#e11d48',
+  emissiveIntensity: 0.9,
+  roughness: 0.12,
+  metalness: 0.3,
+});
+const ringGeo = new THREE.TorusGeometry(1.55, 0.12, 10, 24);
+const ringMat = new THREE.MeshStandardMaterial({
+  color: '#fde047',
+  emissive: '#f59e0b',
+  emissiveIntensity: 0.85,
+  roughness: 0.2,
+  metalness: 0.7,
+});
+const mineGeo = new THREE.IcosahedronGeometry(0.75, 0);
+const mineMat = new THREE.MeshStandardMaterial({
+  color: '#1e293b',
+  emissive: '#991b1b',
+  emissiveIntensity: 0.45,
+  roughness: 0.45,
+  metalness: 0.7,
+});
+
+function spawnWavePattern(zSpawn) {
+  const roll = Math.random();
+  if (roll < 0.42) {
+    // Arc of glowing ruby gems along the wave face
+    const baseU = -0.65 + Math.random() * 1.15;
+    for (let i = 0; i < 4; i++) {
+      const u = Math.max(-0.85, Math.min(0.85, baseU + Math.sin(i * 0.7) * 0.16));
+      const mesh = new THREE.Mesh(gemGeo, gemMat);
+      scene.add(mesh);
+      entities.push({ kind: 'gem', u, z: zSpawn - i * 4.2, yOff: 1.05, mesh, hit: false });
+    }
+  } else if (roll < 0.65) {
+    // Golden Boost Ring
+    const u = -0.55 + Math.random() * 0.95;
+    const mesh = new THREE.Mesh(ringGeo, ringMat);
+    scene.add(mesh);
+    entities.push({ kind: 'ring', u, z: zSpawn, yOff: 1.55, mesh, hit: false });
+  } else if (roll < 0.86) {
+    // Floating Spiked Naval Mine
+    const u = -0.65 + Math.random() * 1.25;
+    const mesh = new THREE.Mesh(mineGeo, mineMat);
+    scene.add(mesh);
+    entities.push({ kind: 'mine', u, z: zSpawn, yOff: 0.65, mesh, hit: false });
+  } else {
+    // Kraken Tentacle Hazard rising from the wave!
+    const u = -0.5 + Math.random() * 1.0;
+    const mesh = createKrakenTentacle(0.52);
+    scene.add(mesh);
+    entities.push({ kind: 'tentacle', u, z: zSpawn, yOff: -0.3, mesh, hit: false });
+  }
+}
+
+/* ============================================================================
+ * 9. Game State, Controls & HUD
+ * ============================================================================ */
+const keys = { left: false, right: false, jump: false, boost: false };
+const state = {
+  running: false,
+  gameOver: false,
+  time: 0,
+  scroll: 0,
+  speed: 34,
+  u: 0.05,
+  velU: 0,
+  airY: 0,
+  velY: 0,
+  spinAngle: 0,
+  doingTrick: false,
+  score: 0,
+  gems: 0,
+  combo: 1,
+  comboTimer: 0,
+  hearts: 3,
+  boost: 1.0,
+  invuln: 0,
+  shake: 0,
+  spawnTimer: 0,
+};
+
+const scoreEl = document.getElementById('score-el');
+const gemsEl = document.getElementById('gems-el');
+const comboEl = document.getElementById('combo-el');
+const spdEl = document.getElementById('spd-el');
+const heartsEl = document.getElementById('hearts-el');
+const boostBar = document.getElementById('boost-bar');
+const bannerEl = document.getElementById('banner');
+const overlayEl = document.getElementById('overlay');
+const finalStatsEl = document.getElementById('final-stats');
+const playBtn = document.getElementById('play-btn');
+const muteBtn = document.getElementById('mute-btn');
+
+let bannerTimeout = 0;
+function showBanner(text) {
+  bannerEl.textContent = text;
+  bannerEl.classList.add('show');
+  clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(() => bannerEl.classList.remove('show'), 1100);
+}
+
+function resetGame() {
+  for (const e of entities) scene.remove(e.mesh);
+  entities.length = 0;
+  Object.assign(state, {
+    running: true,
+    gameOver: false,
+    scroll: 0,
+    speed: 34,
+    u: 0.05,
+    velU: 0,
+    airY: 0,
+    velY: 0,
+    spinAngle: 0,
+    doingTrick: false,
+    score: 0,
+    gems: 0,
+    combo: 1,
+    comboTimer: 0,
+    hearts: 3,
+    boost: 1.0,
+    invuln: 0,
+    shake: 0,
+    spawnTimer: 0,
+  });
+  for (let z = -35; z >= -135; z -= 22) spawnWavePattern(z);
+  overlayEl.classList.add('hidden');
+  sfx.init();
+  showBanner('RIDE THE BARREL!');
+}
+
+playBtn.addEventListener('click', resetGame);
+muteBtn.addEventListener('click', () => {
+  sfx.init();
+  sfx.setMuted(!sfx.muted);
+  muteBtn.textContent = sfx.muted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.boost = true;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault();
+    keys.jump = true;
+    if (!state.running) resetGame();
+  }
+  if (e.code === 'KeyR' && state.gameOver) resetGame();
+  if (e.code === 'KeyM') muteBtn.click();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.boost = false;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.jump = false;
+});
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================================
+ * 10. Main 60/120/240Hz Animation & Physics Loop
+ * ============================================================================ */
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  state.time += dt;
+
+  // Animate giant background kraken tentacles
+  for (const ten of bgTentacles) {
+    const parts = ten.userData.parts;
+    const ph = ten.userData.phase;
+    for (let i = 0; i < parts.length; i++) {
+      parts[i].position.x = Math.sin(state.time * 1.4 + ph + i * 0.45) * (i * 0.42);
+      parts[i].position.z = Math.cos(state.time * 1.1 + ph + i * 0.35) * (i * 0.25);
+    }
+  }
+
+  // Wave flow uniforms
+  const activeSpeed = state.running ? state.speed : 16;
+  state.scroll += activeSpeed * dt;
+  waveUniforms.uTime.value = state.time;
+  waveUniforms.uScroll.value = state.scroll;
+
+  if (state.running) {
+    // Boost & speed ramp
+    const boosting = keys.boost && state.boost > 0.08;
+    const targetSpeed = Math.min(72, 34 + state.score * 0.0025 + (boosting ? 18 : 0));
+    state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 4.5);
+    state.boost = Math.max(0, Math.min(1, state.boost + (boosting ? -0.35 : 0.14) * dt));
+
+    // Carve steering along wave face (u in [-0.88 .. +0.85])
+    const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    state.velU += (steer * 2.6 - state.velU) * Math.min(1, dt * 10);
+    state.u = Math.max(-0.88, Math.min(0.85, state.u + state.velU * dt));
+
+    // Lip Jump & 360 Air Trick
+    if (keys.jump && state.airY <= 0.01) {
+      const lipBonus = state.u < -0.35 ? 1.32 : 1.0;
+      state.velY = 11.2 * lipBonus;
+      state.doingTrick = state.u < -0.25;
+      state.spinAngle = 0;
+      sfx.jump();
+    }
+    if (state.airY > 0 || state.velY > 0) {
+      state.airY += state.velY * dt;
+      state.velY -= 26.0 * dt;
+      if (state.doingTrick) state.spinAngle += dt * Math.PI * 3.4;
+      if (state.airY <= 0) {
+        state.airY = 0;
+        state.velY = 0;
+        if (state.doingTrick && state.spinAngle > Math.PI * 1.6) {
+          state.combo = Math.min(10, state.combo + 1);
+          state.comboTimer = 4.0;
+          const pts = 250 * state.combo;
+          state.score += pts;
+          state.boost = Math.min(1, state.boost + 0.35);
+          showBanner(`360° LIP TRICK! +${pts}`);
+        }
+        state.doingTrick = false;
+        state.spinAngle = 0;
+        emitSpray(playerRoot.position.x, playerRoot.position.y, playerRoot.position.z, 18, 3.2);
+      }
+    }
+
+    // Distance score & combo decay
+    state.score += Math.round(state.speed * dt * state.combo * 0.45);
+    if (state.comboTimer > 0) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) state.combo = 1;
+    }
+    if (state.invuln > 0) state.invuln -= dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.5);
+
+    // Spawn new wave patterns ahead
+    state.spawnTimer += state.speed * dt;
+    if (state.spawnTimer > 21) {
+      state.spawnTimer = 0;
+      spawnWavePattern(-138);
+    }
+  }
+
+  // Position player on the parametric wave surface
+  const wp = sampleWavePoint(state.u, 0, state.time);
+  playerRoot.position.set(wp.x, wp.y + state.airY + 0.18, 0);
+  boardGroup.rotation.z = -wp.slopeAngle * 0.85 - state.velU * 0.24;
+  boardGroup.rotation.y = state.spinAngle - state.velU * 0.28;
+  boardGroup.rotation.x = state.airY > 0 ? Math.min(0.4, state.velY * 0.04) : 0.06;
+  feather.rotation.z = 0.65 + Math.sin(state.time * 14) * 0.18;
+  playerRoot.visible = state.invuln <= 0 || Math.floor(state.time * 16) % 2 === 0;
+
+  if (state.airY <= 0.05) {
+    emitSpray(wp.x + 0.2, wp.y + 0.15, 1.3, 3, 1.6);
+  }
+
+  // Update runner entities & collisions
+  for (let i = entities.length - 1; i >= 0; i--) {
+    const e = entities[i];
+    if (state.running) e.z += state.speed * dt;
+    const ep = sampleWavePoint(e.u, e.z, state.time);
+    e.mesh.position.set(ep.x, ep.y + e.yOff, e.z);
+
+    if (e.kind === 'gem') {
+      e.mesh.rotation.y += dt * 3.2;
+      e.mesh.position.y += Math.sin(state.time * 5 + e.z) * 0.18;
+    } else if (e.kind === 'ring') {
+      e.mesh.rotation.z += dt * 2.2;
+    } else if (e.kind === 'mine') {
+      e.mesh.rotation.x += dt * 1.4;
+      e.mesh.rotation.y += dt * 1.1;
+    } else if (e.kind === 'tentacle') {
+      const parts = e.mesh.userData.parts;
+      for (let p = 0; p < parts.length; p++) {
+        parts[p].position.x = Math.sin(state.time * 4.5 + p * 0.55) * (p * 0.14);
+      }
+    }
+
+    // Collision check near player z = 0
+    if (state.running && !e.hit && Math.abs(e.z) < 1.85) {
+      const dx = Math.abs(e.mesh.position.x - playerRoot.position.x);
+      const dy = Math.abs(e.mesh.position.y - (playerRoot.position.y + 0.7));
+      if (e.kind === 'gem' && dx < 1.5 && dy < 1.8) {
+        e.hit = true;
+        e.mesh.visible = false;
+        state.gems++;
+        state.combo = Math.min(10, state.combo + 1);
+        state.comboTimer = 4.0;
+        state.score += 100 * state.combo;
+        sfx.gem(state.combo);
+        emitSpray(e.mesh.position.x, e.mesh.position.y, 0, 10, 2.8);
+      } else if (e.kind === 'ring' && dx < 2.1 && dy < 2.2) {
+        e.hit = true;
+        state.boost = 1.0;
+        state.speed = Math.min(76, state.speed + 12);
+        state.combo = Math.min(10, state.combo + 1);
+        state.comboTimer = 4.5;
+        state.score += 300 * state.combo;
+        sfx.ring();
+        showBanner(`BARREL BOOST! x${state.combo}`);
+      } else if ((e.kind === 'mine' || e.kind === 'tentacle') && state.invuln <= 0 && dx < 1.35 && dy < 1.65) {
+        e.hit = true;
+        state.hearts--;
+        state.combo = 1;
+        state.invuln = 1.6;
+        state.shake = 1.0;
+        sfx.hit();
+        emitSpray(playerRoot.position.x, playerRoot.position.y, 0, 24, 4.0);
+        if (state.hearts <= 0) {
+          state.running = false;
+          state.gameOver = true;
+          finalStatsEl.textContent = `Score: ${state.score.toLocaleString()}  ·  Rubies: ${state.gems}`;
+          playBtn.textContent = 'SURF AGAIN (R)';
+          overlayEl.classList.remove('hidden');
+        } else {
+          showBanner('KRAKEN HIT!');
+        }
+      }
+    }
+
+    if (e.z > 16) {
+      scene.remove(e.mesh);
+      entities.splice(i, 1);
+    }
+  }
+
+  // Update spray particles
+  for (let i = 0; i < SPRAY_COUNT; i++) {
+    if (sprayLife[i] > 0) {
+      sprayLife[i] -= dt;
+      sprayPos[i * 3] += sprayVel[i].x * dt;
+      sprayPos[i * 3 + 1] += sprayVel[i].y * dt;
+      sprayPos[i * 3 + 2] += sprayVel[i].z * dt;
+      sprayVel[i].y -= 8.5 * dt;
+    } else {
+      sprayPos[i * 3 + 1] = -999;
+    }
+  }
+  sprayGeo.attributes.position.needsUpdate = true;
+
+  // Dynamic chase camera with speed FOV + screen shake
+  const targetFov = 60 + Math.max(0, (state.speed - 32) * 0.45);
+  camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
+  camera.updateProjectionMatrix();
+
+  const shakeX = (Math.random() - 0.5) * state.shake * 0.65;
+  const shakeY = (Math.random() - 0.5) * state.shake * 0.65;
+  camera.position.x += (wp.x * 0.62 + 2.4 + shakeX - camera.position.x) * Math.min(1, dt * 6);
+  camera.position.y += (wp.y * 0.65 + 3.4 + state.airY * 0.35 + shakeY - camera.position.y) * Math.min(1, dt * 6);
+  camera.position.z = 10.6;
+  camera.lookAt(wp.x * 0.4 - 0.8, wp.y * 0.72 + 1.5, -12);
+
+  // HUD updates
+  scoreEl.textContent = state.score.toLocaleString();
+  gemsEl.textContent = String(state.gems);
+  comboEl.textContent = String(state.combo);
+  spdEl.textContent = String(Math.round(state.speed));
+  heartsEl.textContent = '❤️'.repeat(Math.max(0, state.hearts)) + '🖤'.repeat(Math.max(0, 3 - state.hearts));
+  boostBar.style.width = `${Math.round(state.boost * 100)}%`;
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

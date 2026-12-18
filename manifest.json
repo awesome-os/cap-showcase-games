@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.awesome-os.cap-showcase-games",
+  "name": "Awesome-OS Showcase Games Capability",
+  "version": "0.0.0-t0515e7aa.221f1fbf.ff98ddc1.0",
+  "license": "Apache-2.0",
+  "author": "awesome-os",
+  "description": "Self-contained WebGL and HTML5 Canvas showcase games (Kraken Barrel 3D, Cozy Village, Sky Drift) with a dark-glass launcher for Awesome-OS.",
+  "kinds": [
+    "service"
+  ],
+  "isolation": "section",
+  "osCaps": [
+    "OUTPUTS",
+    "GPU_SURFACE_EXPORT"
+  ],
+  "provides": [
+    "games.list",
+    "games.getHtml",
+    "games.renderLauncher"
+  ],
+  "requires": [],
+  "entryPoints": {
+    "main": "src/index.mts",
+    "capability": "src/capability.mts"
+  },
+  "prebuilt": "prebuilt/manifest",
+  "triplet": {
+    "abi": "0515e7aa",
+    "signature": "221f1fbf",
+    "impl": "ff98ddc1"
+  }
+}
