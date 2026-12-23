@@ -169,11 +169,11 @@ export function renderShowcaseLauncherHtml(
         radial-gradient(900px 520px at 12% -10%, rgba(56, 189, 248, 0.22), transparent 60%),
         radial-gradient(800px 480px at 88% 8%, rgba(167, 139, 250, 0.18), transparent 62%),
         linear-gradient(160deg, var(--bg-0) 0%, var(--bg-1) 100%);
-      padding: 40px 24px 64px;
     }
     .shell {
-      max-width: 1120px;
+      max-width: 1168px;
       margin: 0 auto;
+      padding: 40px 24px 64px;
     }
     header.hero {
       background: var(--glass);
@@ -364,6 +364,7 @@ export function renderShowcaseLauncherHtml(
   </style>
 </head>
 <body>
+  <awesome-os-nav active="play" src="https://awesome-os.github.io/nav.json"></awesome-os-nav>
   <main class="shell">
     <header class="hero">
       <div>
@@ -384,6 +385,7 @@ ${cardsHtml}
       Powered by <a href="https://github.com/awesome-os/cap-showcase-games" target="_blank" rel="noopener">Awesome-OS Showcase Games Capability</a> &middot; Apache-2.0
     </footer>
   </main>
+  <script src="https://awesome-os.github.io/nav.js" defer></script>
 </body>
 </html>
 `;
